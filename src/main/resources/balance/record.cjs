@@ -8,4 +8,3 @@ const fs=require('node:fs');
     const runs=pairs.map(({seed,mirror,before})=>{const {frames,...result}=before;return {seed,mirror,result};});
     fs.writeFileSync(process.argv[4],JSON.stringify(runs));
 })().catch(()=>{process.exitCode=1;});
-

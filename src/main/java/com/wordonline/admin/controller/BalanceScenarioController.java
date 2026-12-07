@@ -46,4 +46,3 @@ public class BalanceScenarioController {
     @ResponseBody @GetMapping(value="/admin/balance-scenarios/engine",produces="application/wasm")
     public Resource engine(){return new ClassPathResource("balance/scenario.wasm");}
 }
-

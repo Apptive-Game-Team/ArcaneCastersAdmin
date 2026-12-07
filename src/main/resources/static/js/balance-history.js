@@ -58,4 +58,3 @@ const BalanceHistory = (() => {
     }
     return {api,ready,chart,get current(){return active;},get labels(){return active?.ids.map(v=>'V'+v)??['버전 A','버전 B'];}};
 })();
-
