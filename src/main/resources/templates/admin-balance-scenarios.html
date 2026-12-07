@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
+<head th:replace="~{layout :: header('밸런스 시나리오')}"></head>
+<body><main layout:fragment="content" class="scenario-page" id="scenario-page" th:data-url="@{/admin/balance-scenarios/catalog}">
+<link rel="stylesheet" th:href="@{/css/balance-scenarios.css}">
+<header><p class="eyebrow">전투 밸런스</p><h1>시나리오 도감</h1><p>편성과 배치를 살펴보고 예상과 전투 기록을 비교하세요.</p></header>
+<div class="picker"><label>시나리오 분류<select id="group"><option>폭풍기수 비교</option><option>기존 대진</option><option>추가 대진</option><option>전체</option></select></label>
+<label>번호·카드 검색<input id="query" type="search" placeholder="예: 39, 창병"></label><label>대진 선택<select id="match"></select></label></div>
+<p id="status" role="status">시나리오를 불러오는 중입니다.</p><section id="detail" aria-label="시나리오 상세"></section>
+<script defer th:src="@{/js/balance-scenarios.js}"></script></main></body></html>
