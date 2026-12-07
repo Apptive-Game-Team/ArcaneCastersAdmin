@@ -177,6 +177,8 @@ fn run(r: &Row, m: bool, seed: i64, params: Parameters) -> Value {
     let mut hp = [0; 2];
     let mut well_end = None;
     let mut tower_at_wave = None;
+    let mut frames = Vec::new();
+    let capture = seed == 1 && !m;
     for tick in 0..2400 {
         clock.0.set(tick as i64 * 50);
         if tick == 420 && matches!(r.id, 74 | 75) {
@@ -223,6 +225,27 @@ fn run(r: &Row, m: bool, seed: i64, params: Parameters) -> Value {
                     }
                 }
             }
+        }
+        if capture && (tick % 4 == 0 || (base && hp.contains(&0)) || tick == 2399) {
+            let units = objs
+                .iter()
+                .filter_map(|o| {
+                    let side = SIDES.iter().position(|s| *s == o.get_master())?;
+                    let pos = o.get_position();
+                    let mob = o.get_component::<dyn Mob>();
+                    let (hp, max) = mob.map_or((0, 0), |v| (v.get_hp(), v.get_max_hp()));
+                    Some(json!([
+                        o.get_id(),
+                        o.get_type().name(),
+                        side,
+                        pos.x,
+                        pos.z,
+                        hp,
+                        max
+                    ]))
+                })
+                .collect::<Vec<_>>();
+            frames.push(json!([tick + 1, units]));
         }
         if econ {
             if well_end.is_none() && !objs.iter().any(|o| o.get_type() == P::ManaWell) {
@@ -297,7 +320,7 @@ fn run(r: &Row, m: bool, seed: i64, params: Parameters) -> Value {
             }
         }
     }
-    json!({"id":r.id,"mirrored":m,"winner":end,"firstBaseDamageTick":first,"baseDamage":base_damage,"seconds":time as f64/20.,"alive":alive,"hp":hp,"purchasesOriginalTeams":bought,"wellRemovedTick":well_end,"towerAtWave":tower_at_wave})
+    json!({"id":r.id,"mirrored":m,"frames":frames,"winner":end,"firstBaseDamageTick":first,"baseDamage":base_damage,"seconds":time as f64/20.,"alive":alive,"hp":hp,"purchasesOriginalTeams":bought,"wellRemovedTick":well_end,"towerAtWave":tower_at_wave})
 }
 
 #[derive(Default)]

@@ -26,7 +26,7 @@ async function compare({scenarios, before, after, engineUrl}, publish) {
                 const addr=e.simulate();
                 const r=JSON.parse(dec.decode(new Uint8Array(e.memory.buffer,addr,e.output_len())));
                 pair[version]={winner:mirror?({left:'right',right:'left'}[r.winner]??r.winner):r.winner,
-                    seconds:r.seconds,riders:[...riders.values()]};
+                    seconds:r.seconds,frames:r.frames,riders:[...riders.values()]};
             }
             results.push(pair);
             publish({done:results.length,total:10*scenarios.length});

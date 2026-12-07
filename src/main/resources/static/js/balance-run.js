@@ -1,10 +1,71 @@
+function replayView() {
+    let items=[],index=0,batches=[],t=0,duration=0,playing=false,raf=0,last=0;
+    const $=id=>document.getElementById(id);
+    const fields=[$('field-before'),$('field-after')], stores=[new Map(),new Map()];
+    const name=k=>k.split('_').map(s=>s[0].toUpperCase()+s.slice(1)).join('');
+    const labels={left:'왼쪽 승',right:'오른쪽 승',timeout:'시간 초과',draw:'무승부'};
+    function pause(){playing=false;cancelAnimationFrame(raf);$('replay-play').textContent='▶ 재생';}
+    function trials(){return batches.filter(r=>r.id===items[index]?.id);}
+    function draw(){
+        const q=items[index];if(!q)return;
+        const results=trials(),sample=results.find(r=>r.seed===1&&!r.mirror);
+        fields.forEach((field,i)=>{
+            const version=i?'after':'before', run=sample?.[version],frames=run?.frames;
+            let units=[];
+            if(frames?.length){
+                let lo=0,hi=frames.length-1;while(lo<hi){const mid=Math.ceil((lo+hi)/2);if(frames[mid][0]<=t*20)lo=mid;else hi=mid-1;}
+                const [tick,now]=frames[lo],next=frames[lo+1],f=next?Math.max(0,Math.min(1,(t*20-tick)/(next[0]-tick))):0;
+                const future=new Map((next?.[1]??[]).map(u=>[u[0],u]));
+                units=now.map(u=>{const n=future.get(u[0]);return n?[...u.slice(0,3),u[3]+(n[3]-u[3])*f,u[4]+(n[4]-u[4])*f,u[5],u[6]]:u;});
+            }else{
+                q.teams.forEach((team,side)=>team.forEach((u,k)=>{if(!u.at)units.push([side*100+k,name(u.card),side,u.x,u.z,1,1]);}));
+                if(q.mode==='본체 돌파')for(let s=0;s<2;s++)units.push([300+s,'Player',s,s?15:1,5,1,1]);
+            }
+            const seen=new Set();
+            for(const [id,kind,side,x,z,hp,max] of units){
+                seen.add(id);let marker=stores[i].get(id);
+                if(!marker){marker=document.createElement('div');marker.className='token';marker.append(document.createElement('i'),document.createElement('b'));field.append(marker);stores[i].set(id,marker);}
+                marker.dataset.kind=kind;marker.dataset.side=side;marker.firstChild.textContent=kind==='Player'?'♜':'';
+                marker.style.left=(4+92*x/16)+'%';marker.style.top=(93-86*z/10)+'%';
+                marker.style.zIndex=String(Math.max(1,Math.round(20-z)));
+                marker.style.setProperty('--health',(max?Math.max(0,Math.min(100,100*hp/max)):0)+'%');
+                marker.lastChild.hidden=!max;marker.title=(side?'오른쪽 ':'왼쪽 ')+kind+(max?' · '+hp+'/'+max:'');
+            }
+            for(const [id,m] of stores[i])if(!seen.has(id)){m.remove();stores[i].delete(id);}
+            const foot=$(i?'foot-after':'foot-before');
+            if(run){
+                const wins=results.filter(r=>r[version].winner==='left').length;
+                const rider=results.flatMap(r=>r[version].riders.filter(a=>a.side===0));
+                foot.textContent='왼쪽 '+wins+'승 / 10판'+(rider.length?'　·　기수 본체 피해 '+(rider.reduce((n,a)=>n+a.damage,0)/results.length).toFixed(0):'');
+                $(i?'tag-after':'tag-before').textContent=t>=run.seconds?labels[run.winner]:'시드 1 · 원본';
+            }else{foot.textContent='시작 배치';$(i?'tag-after':'tag-before').textContent='';}
+        });
+        $('replay-time').textContent=t.toFixed(1)+' / '+duration.toFixed(1)+'초';
+        $('replay-range').value=t;
+    }
+    function animate(stamp){if(!playing)return;if(last)t=Math.min(duration,t+(stamp-last)/1000*Number($('replay-speed').value));last=stamp;draw();if(t>=duration)pause();else raf=requestAnimationFrame(animate);}
+    function start(){if(!duration)return;if(t>=duration)t=0;playing=true;last=0;$('replay-play').textContent='Ⅱ 멈춤';raf=requestAnimationFrame(animate);}
+    function choose(j,auto){
+        pause();index=j;t=0;const q=items[index],r=trials().find(r=>r.seed===1&&!r.mirror);duration=r?Math.max(r.before.seconds,r.after.seconds):0;
+        $('replay-range').max=duration;$('replay-play').disabled=$('replay-range').disabled=!duration;
+        $('fight-title').textContent=q?'#'+q.id+'　'+(q.variant?q.title+' · '+q.variant:q.title):'전투 선택';
+        const tabs=$('variants');tabs.replaceChildren();if(items.length>1)items.forEach((s,k)=>{const b=document.createElement('button');b.type='button';b.textContent=s.variant;b.setAttribute('aria-pressed',String(j===k));b.onclick=()=>choose(k,false);tabs.append(b);});
+        draw();if(auto&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
+    }
+    $('replay-play').onclick=()=>playing?pause():start();
+    $('replay-range').oninput=e=>{pause();t=Number(e.target.value);draw();};
+    return {reset(q){items=q;batches=[];choose(0,false);},load(r){batches=r;choose(index,true);}};
+}
+
+
 (() => {
     const $=id=>document.getElementById(id), node=(tag,text)=>Object.assign(document.createElement(tag),{textContent:text??''});
     const root=$('scenario-page'), section=$('sim-panel'), status=$('sim-status'), output=$('sim-results');
     const winner={left:'왼쪽 승',right:'오른쪽 승',draw:'무승부',timeout:'시간 초과'};
+    const replay=replayView();let initial=true;
     let selected=[], data, changes={}, worker, timer;
     function stop(){worker?.terminate();worker=null;clearTimeout(timer);$('sim-cancel').disabled=true;$('sim-run').disabled=!data||!selected.length;}
-    function clear(){stop();output.replaceChildren();status.textContent='';}
+    function clear(){stop();replay.reset(selected);output.replaceChildren();status.textContent='';}
     function edits(){
         const body=$('sim-values');body.replaceChildren();
         Object.entries(changes).sort().forEach(([k,v])=>{
@@ -44,7 +105,7 @@
             output.append(title,table,details);
         });
     }
-    root.addEventListener('balance-selection',e=>{selected=e.detail;clear();section.hidden=!selected.length;});
+    root.addEventListener('balance-selection',e=>{selected=e.detail;clear();section.hidden=!selected.length;maybeStart();});
     $('sim-cancel').onclick=()=>{clear();status.textContent='실행을 취소했습니다.';};
     $('sim-preset').onchange=()=>{changes=$('sim-preset').value==='proposal'?{...data.proposal}:{};clear();edits();};
     $('sim-add').onclick=()=>{const k=$('sim-key').value.trim();if(!Object.hasOwn(data.baseline,k)||!editable(k)){status.textContent='목록에 있는 전투 파라미터를 선택해 주세요.';return;}clear();changes[k]??=data.baseline[k];edits();};
@@ -55,14 +116,15 @@
             worker=new Worker(root.dataset.worker);$('sim-run').disabled=true;$('sim-cancel').disabled=false;
             status.textContent='전투 엔진을 준비하고 있습니다.';
             timer=setTimeout(()=>{stop();status.textContent='시간 제한을 넘겨 중단했습니다.';},120000);
-            worker.onmessage=({data:m})=>{if(m.results){stop();render(m.results);status.textContent='완료 · '+m.results.length*2+'판을 실행했습니다.';}
+            worker.onmessage=({data:m})=>{if(m.results){stop();replay.load(m.results);render(m.results);status.textContent='완료 · '+m.results.length*2+'판을 실행했습니다.';}
                 else if(m.error){stop();status.textContent=m.error;}else status.textContent=m.done+' / '+m.total+'개 조건 비교 완료';};
             worker.onerror=()=>{stop();status.textContent='전투 실행기를 시작하지 못했습니다.';};
             worker.postMessage({scenarios:selected,before:data.baseline,after:{...data.baseline,...changes},engineUrl:new URL(root.dataset.engine,location.href).href});
         }catch{stop();status.textContent='이 브라우저에서 전투 실행기를 시작하지 못했습니다.';}
     };
+    function maybeStart(){if(initial && selected.length && data){initial=false; $('sim-run').click();}}
     fetch(root.dataset.parameters).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{
         data=d;changes={...d.proposal};Object.keys(d.baseline).filter(editable).sort().forEach(k=>$('sim-keys').append(new Option(k,k)));edits();$('sim-run').disabled=!selected.length;
-        $('sim-add').disabled=$('sim-preset').disabled=false;
+        $('sim-add').disabled=$('sim-preset').disabled=false;maybeStart();
     }).catch(()=>{status.textContent='기준 수치를 불러오지 못했습니다. 로그인 후 새로고침해 주세요.';});
 })();

@@ -16,6 +16,7 @@ test('같은 조건을 전후로 다시 실행하고 역할별 피해를 기록�
     for(const s of rows){
         const batch=out.filter(r=>r.id===s.id);assert.equal(batch.length,10);
         const wins={};for(const {seed,mirror,after} of batch){
+            if(seed===1&&!mirror){assert.ok(after.frames.length>0);assert.ok(after.frames[0][1].every(u=>u.length===7));}else assert.equal(after.frames.length,0);
             wins[after.winner]=(wins[after.winner]??0)+1;
             if(s.runs){const ref=s.runs.find(r=>r.seed===seed&&r.mirror===mirror);
                 for(const rider of after.riders){const a=ref.riders.find(a=>a.side===rider.side&&a.slot===rider.slot);assert.equal(rider.damage,a.damage);assert.equal(rider.hits,a.hits);}

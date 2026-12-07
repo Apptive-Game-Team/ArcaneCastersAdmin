@@ -62,7 +62,7 @@
             if(!q)return;
             const h=el('h2',q.title), p=el('p',q.why), panels=el('div');panels.className='boards';
             group.forEach(s=>panels.append(board(s)));
-            root.append(h,el('small','예상 우세 · '+q.expected),p,panels);
+            const more=el('details');more.append(el('summary','편성·배치 기록'),h,el('small','예상 우세 · '+q.expected),p,panels);root.append(more);
         }
         function filter(){
             const term=$('query').value.trim().toLowerCase(), group=$('group').value;
@@ -74,8 +74,8 @@
                 if(q.pair)seen.add(q.pair);
                 select.add(new Option(q.pair?'#'+(176+2*(q.pair-1))+'–'+(177+2*(q.pair-1))+' '+q.title:'#'+q.id+' '+q.title,q.id));
             }
-            if([...select.options].some(o=>o.value===old))select.value=old;
-            $('status').textContent=select.length?select.length+'개 항목 · 원본 좌표 · 좌우 반전과 시드 5개 · 제한 120초':'해당하는 시나리오가 없습니다.';
+            if([...select.options].some(o=>o.value===old))select.value=old;else if(!old && group==='기존 대진'&&!term)select.value='9';
+            $('status').textContent=select.length?'':'해당하는 시나리오가 없습니다.';
             show();
         }
         $('group').addEventListener('change',filter);$('query').addEventListener('input',filter);$('match').addEventListener('change',show);filter();
