@@ -26,6 +26,9 @@ jobs:
           distribution: temurin
           cache: gradle
 
+      - name: Test scenario catalog and WebAssembly comparisons
+        run: node --test src/test/js/scenarios.test.cjs src/test/js/balance-run.test.cjs
+
       - name: Run tests
         run: ./gradlew test --no-daemon
 

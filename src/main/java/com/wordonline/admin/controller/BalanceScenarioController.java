@@ -20,4 +20,16 @@ public class BalanceScenarioController {
     public Resource catalog() {
         return new ClassPathResource("balance/scenarios.json");
     }
+
+    @ResponseBody
+    @GetMapping(value = "/admin/balance-scenarios/parameters", produces = "application/json")
+    public Resource parameters() {
+        return new ClassPathResource("balance/parameters.json");
+    }
+
+    @ResponseBody
+    @GetMapping(value = "/admin/balance-scenarios/engine", produces = "application/wasm")
+    public Resource engine() {
+        return new ClassPathResource("balance/scenario.wasm");
+    }
 }

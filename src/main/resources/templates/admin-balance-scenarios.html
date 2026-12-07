@@ -1,10 +1,20 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
 <head th:replace="~{layout :: header('밸런스 시나리오')}"></head>
-<body><main layout:fragment="content" class="scenario-page" id="scenario-page" th:data-url="@{/admin/balance-scenarios/catalog}">
+<body><main layout:fragment="content" class="scenario-page" id="scenario-page" th:data-engine="@{/admin/balance-scenarios/engine}" th:data-worker="@{/js/balance-worker.js}" th:data-parameters="@{/admin/balance-scenarios/parameters}" th:data-url="@{/admin/balance-scenarios/catalog}">
 <link rel="stylesheet" th:href="@{/css/balance-scenarios.css}">
 <header><p class="eyebrow">전투 밸런스</p><h1>시나리오 도감</h1><p>편성과 배치를 살펴보고 예상과 전투 기록을 비교하세요.</p></header>
 <div class="picker"><label>시나리오 분류<select id="group"><option>폭풍기수 비교</option><option>기존 대진</option><option>추가 대진</option><option>전체</option></select></label>
 <label>번호·카드 검색<input id="query" type="search" placeholder="예: 39, 창병"></label><label>대진 선택<select id="match"></select></label></div>
-<p id="status" role="status">시나리오를 불러오는 중입니다.</p><section id="detail" aria-label="시나리오 상세"></section>
+<p id="status" role="status">시나리오를 불러오는 중입니다.</p><section id="sim-panel" aria-label="밸런스 비교 실행" hidden>
+<h2>수정 전후 전투 비교</h2>
+<p>같은 시드 5개와 양쪽 배치로 다시 싸웁니다. 기준은 DB 9294ac7의 전투 수치이며 운영 데이터에는 저장하지 않습니다.</p>
+<details><summary>후보 수치 편집</summary>
+<label>시작할 수치 <select id="sim-preset" disabled><option value="proposal">밸런스 PR #155 제안</option><option value="base">기준과 동일</option></select></label>
+<div><label>파라미터 <input id="sim-key" list="sim-keys" placeholder="예: storm_rider.hp"></label><datalist id="sim-keys"></datalist><button id="sim-add" type="button" disabled>추가</button></div>
+<div class="table-responsive"><table class="table table-sm"><thead><tr><th>파라미터</th><th>수정 전</th><th>수정 후</th><th>편집</th></tr></thead><tbody id="sim-values"></tbody></table></div></details>
+<button id="sim-run" class="btn btn-primary" type="button" disabled>수정 전후 실행</button>
+<button id="sim-cancel" type="button" disabled>취소</button>
+<p id="sim-status" role="status"></p><div id="sim-results"></div></section><section id="detail" aria-label="시나리오 상세"></section>
+<script defer th:src="@{/js/balance-run.js}"></script>
 <script defer th:src="@{/js/balance-scenarios.js}"></script></main></body></html>

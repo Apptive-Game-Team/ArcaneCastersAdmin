@@ -56,9 +56,11 @@
         }
         function show() {
             const q=scenarios.find(q=>q.id===Number($('match').value)), root=$('detail');
-            root.replaceChildren();if(!q)return;
+            root.replaceChildren();
+            const group=q?(q.pair?scenarios.filter(s=>s.pair===q.pair):[q]):[];
+            $('scenario-page').dispatchEvent(new CustomEvent('balance-selection',{detail:group}));
+            if(!q)return;
             const h=el('h2',q.title), p=el('p',q.why), panels=el('div');panels.className='boards';
-            const group=q.pair?scenarios.filter(s=>s.pair===q.pair):[q];
             group.forEach(s=>panels.append(board(s)));
             root.append(h,el('small','예상 우세 · '+q.expected),p,panels);
         }
