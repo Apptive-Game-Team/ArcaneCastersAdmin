@@ -17,7 +17,9 @@ COPY src ./src
 RUN ./gradlew clean build -x test --no-daemon
 
 # Stage 2: Run
+FROM node:22-bookworm-slim AS scenario_node
 FROM eclipse-temurin:21-jre
+COPY --from=scenario_node /usr/local/bin/node /usr/local/bin/node
 
 WORKDIR /app
 

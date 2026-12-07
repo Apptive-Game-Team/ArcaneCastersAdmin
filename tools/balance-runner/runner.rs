@@ -78,7 +78,7 @@ const SIDES: [Master; 2] = [Master::LeftPlayer, Master::RightPlayer];
 fn point(x: f32, z: f32, m: bool) -> V {
     V::new(if m { 16. - x } else { x }, 0., z)
 }
-fn run(r: &Row, m: bool, seed: i64, params: Parameters) -> Value {
+fn run(r: &Row, m: bool, seed: i64, params: Parameters, infantry_cost: i32) -> Value {
     let clock = Rc::new(TickClock::default());
     let charger = ManaCharger::new(&params);
     let mut l = PlayerData::new(charger.clone());
@@ -261,7 +261,7 @@ fn run(r: &Row, m: bool, seed: i64, params: Parameters) -> Value {
                     let mut ch = pl.mana_charger.clone();
                     ch.charge_mana(&mut pl, 0.05);
                     pl.mana_charger = ch;
-                    if (r.id == 80 || alive[i ^ (m as usize)] > 0) && pl.spend_mana(35) {
+                    if (r.id == 80 || alive[i ^ (m as usize)] > 0) && pl.spend_mana(infantry_cost) {
                         drop(pl);
                         bought[i] += 1;
                         let x = if i == 0 { 3. } else { 13. };
@@ -349,11 +349,12 @@ pub extern "C" fn input_ptr(len: usize) -> *mut u8 {
 pub extern "C" fn simulate() -> *const u8 {
     let i: Input = INPUT.with_borrow(|v| serde_json::from_slice(v).expect("scenario input"));
     let mut p = MapParameterSource::new();
+    let infantry_cost = i.values["arcane_infantry.mana_cost"] as i32;
     for (k, v) in i.values {
         let (obj, param) = k.split_once('.').unwrap();
         p.insert(obj, param, v);
     }
-    let result = run(&i.row, i.mirror, i.seed, Parameters::new(Arc::new(p)));
+    let result = run(&i.row, i.mirror, i.seed, Parameters::new(Arc::new(p)), infantry_cost);
     OUTPUT.with_borrow_mut(|v| {
         *v = serde_json::to_vec(&result).unwrap();
         v.as_ptr()

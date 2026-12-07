@@ -4,7 +4,7 @@
 <body>
 <main layout:fragment="content" class="container py-4 scenario-page" id="scenario-page"
       th:data-engine="@{/admin/balance-scenarios/engine}" th:data-worker="@{/js/balance-worker.js}"
-      th:data-parameters="@{/admin/balance-scenarios/parameters}" th:data-url="@{/admin/balance-scenarios/catalog}">
+      th:data-url="@{/admin/balance-scenarios/catalog}">
     <link rel="stylesheet" th:href="@{/css/balance-scenarios.css}">
     <h1 class="mb-3">밸런스 시나리오</h1>
     <div class="card mb-3"><div class="card-body py-3">
@@ -31,26 +31,30 @@
         </div>
         <div id="variants" class="mb-2"></div>
         <div class="card mb-3"><div class="card-body py-2 d-flex align-items-center flex-wrap mana-summary" aria-label="양 진영 편성 마나">
-            <strong>편성 마나</strong><span>왼쪽 <b id="mana-left"></b></span><span>오른쪽 <b id="mana-right"></b></span><span class="badge badge-secondary" id="mana-gap"></span>
+            <strong>버전 B 편성 마나</strong><span>왼쪽 <b id="mana-left"></b></span><span>오른쪽 <b id="mana-right"></b></span><span class="badge badge-secondary" id="mana-gap"></span>
         </div></div>
         <div class="card mb-3"><div class="card-body py-2 d-flex align-items-center flex-wrap mana-summary">
             <label class="mb-0" for="outcome-goal"><strong>목표 결과</strong></label>
             <select class="form-control form-control-sm w-auto" id="outcome-goal">
-                <option value="">기본 예측 사용</option><option value="left">왼쪽 승리</option>
+                <option value="">미지정</option><option value="left">왼쪽 승리</option>
                 <option value="right">오른쪽 승리</option><option value="draw">무승부</option><option value="undecided">우열 미정</option>
             </select>
             <small class="text-muted" id="outcome-source"></small>
             <span class="small" role="status" id="outcome-score"></span>
         </div></div>
+        <div class="row mb-2">
+            <label class="col">비교 버전 A<select class="form-control form-control-sm" id="version-a"></select></label>
+            <label class="col">비교 버전 B<select class="form-control form-control-sm" id="version-b"></select></label>
+        </div><p role="status" id="version-error"></p>
         <div class="arena-grid">
             <article class="card arena-card">
-                <header class="card-header d-flex justify-content-between align-items-center py-2"><strong>수정 전</strong><small class="text-muted" id="tag-before"></small></header>
-                <div class="field" role="img" aria-label="수정 전 전장" id="field-before"></div>
+                <header class="card-header d-flex justify-content-between align-items-center py-2"><strong id="version-title-a">버전 A</strong><small class="text-muted" id="tag-before"></small></header>
+                <div class="field" role="img" aria-label="버전 A 전장" id="field-before"></div>
                 <footer class="card-footer py-2 small" id="foot-before">시작 배치</footer>
             </article>
             <article class="card arena-card">
-                <header class="card-header d-flex justify-content-between align-items-center py-2"><strong>수정 후</strong><small class="text-muted" id="tag-after"></small></header>
-                <div class="field" role="img" aria-label="수정 후 전장" id="field-after"></div>
+                <header class="card-header d-flex justify-content-between align-items-center py-2"><strong id="version-title-b">버전 B</strong><small class="text-muted" id="tag-after"></small></header>
+                <div class="field" role="img" aria-label="버전 B 전장" id="field-after"></div>
                 <footer class="card-footer py-2 small" id="foot-after">시작 배치</footer>
             </article>
         </div>
@@ -63,16 +67,11 @@
             </div>
             <p id="sim-status" role="status" class="small text-muted mb-0"></p>
         </div></div>
-        <details class="card mb-2 edit-panel"><summary class="card-header">후보 수치 편집</summary><div class="card-body">
-            <label>시작할 수치 <select class="form-control" id="sim-preset" disabled><option value="proposal">밸런스 PR #155 제안</option><option value="base">기준과 동일</option></select></label>
-            <div class="mb-2"><label>파라미터 <input class="form-control" id="sim-key" list="sim-keys" placeholder="예: storm_rider.hp"></label>
-                <datalist id="sim-keys"></datalist><button class="btn btn-outline-secondary btn-sm" id="sim-add" type="button" disabled>추가</button>
-            </div>
-            <div class="table-responsive"><table class="table table-sm"><thead><tr><th>파라미터</th><th>수정 전</th><th>수정 후</th><th>편집</th></tr></thead><tbody id="sim-values"></tbody></table></div>
-        </div></details>
+        <section class="card mb-2"><h3 class="card-header h6">버전별 승패</h3><div class="card-body" id="version-chart" aria-live="polite"></div></section>
         <details class="card mb-2"><summary class="card-header">10판 상세 결과</summary><div class="card-body" id="sim-results"></div></details>
     </section>
     <div id="detail"></div>
+    <script defer th:src="@{/js/balance-history.js}"></script>
     <script defer th:src="@{/js/balance-run.js}"></script>
     <script defer th:src="@{/js/balance-scenarios.js}"></script>
 </main>

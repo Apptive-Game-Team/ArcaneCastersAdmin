@@ -21,6 +21,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false)
 class BalanceScenarioPageTest {
     @Autowired MockMvc mvc;
+    @MockitoBean com.wordonline.admin.service.BalanceLabService lab;
     @MockitoBean JwtDecoder jwtDecoder;
 
     @Test

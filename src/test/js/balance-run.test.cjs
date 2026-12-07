@@ -4,8 +4,8 @@ const {readFileSync}=require('node:fs');
 const {join}=require('node:path');
 const vm=require('node:vm');
 const res=join(__dirname,'../../main/resources');
-const catalog=require(join(res,'balance/scenarios.json'));
-const {baseline,proposal}=require(join(res,'balance/parameters.json'));
+const catalog=require(join(__dirname,'../fixtures/balance/scenarios.json'));
+const {baseline,proposal}=require(join(__dirname,'../fixtures/balance/parameters.json'));
 const binary=readFileSync(join(res,'balance/scenario.wasm'));
 const scope={self:{},WebAssembly,TextEncoder,TextDecoder,fetch:async()=>new Response(binary)};
 vm.createContext(scope);vm.runInContext(readFileSync(join(res,'static/js/balance-worker.js'),'utf8'),scope);
@@ -27,6 +27,9 @@ test('같은 조건을 전후로 다시 실행하고 역할별 피해를 기록�
     assert.ok(out.some(r=>r.id===9&&r.before.winner!==r.after.winner));
     const same=await scope.compare({scenarios:[rows[0]],before:baseline,after:baseline,engineUrl:'fixture'},()=>{});
     same.forEach(r=>assert.deepEqual(r.before,r.after));
+    const nullable={...baseline,'unused.optional':null};
+    const withDefaults=await scope.compare({scenarios:[rows[0]],before:nullable,after:nullable,engineUrl:'fixture'},()=>{});
+    assert.deepEqual(withDefaults,same);
 });
 
 test('양쪽 편성 마나와 증원·추가 구매 비용을 원본 진영 기준으로 계산한다',()=>{
@@ -46,9 +49,9 @@ test('양쪽 편성 마나와 증원·추가 구매 비용을 원본 진영 기�
 test('사람이 지정한 목표가 기본 예측보다 우선하며 시간 초과는 무승부에 포함하지 않는다',()=>{
     const {outcomeSummary}=require('../../main/resources/static/js/balance-run.js');
     const q={expected:'왼쪽'}, runs=[{before:{winner:'draw'},after:{winner:'left'}},{before:{winner:'timeout'},after:{winner:'right'}}];
-    assert.match(outcomeSummary(q,'draw',runs),/1\/2 · 수정 후 0\/2/);
-    assert.match(outcomeSummary(q,'right',runs),/0\/2 · 수정 후 1\/2/);
-    assert.match(outcomeSummary(q,'',runs),/0\/2 · 수정 후 1\/2/);
+    assert.match(outcomeSummary(q,'draw',runs),/1\/2 · 버전 B 0\/2/);
+    assert.match(outcomeSummary(q,'right',runs),/0\/2 · 버전 B 1\/2/);
+    assert.equal(outcomeSummary(q,'',runs),'목표 미지정');
     assert.equal(outcomeSummary(q,'undecided',runs),'승패 채점 제외');
     assert.equal(outcomeSummary(q,'left',[]),'실행 후 일치 횟수 표시');
 });
