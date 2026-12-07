@@ -17,6 +17,10 @@
         const res=await fetch($('scenario-page').dataset.url);
         if (!res.ok) throw Error(res.status);
         const {cards,scenarios}=await res.json();
+        for(const q of scenarios){
+            q.mana=q.teams.map(team=>team.map(u=>cards[u.card].mana));
+            q.purchaseCost=cards.arcane_infantry.mana;
+        }
         function board(q) {
             const b=el('article'); b.className='board';
             b.append(el('small','#'+q.id+' · '+q.mode),el('h3',q.variant||q.title));
@@ -27,7 +31,7 @@
             map.append(svg('text',{x:6,y:13},'z ↑'),svg('text',{x:331,y:225},'x →'));
             if(q.mode==='본체 돌파') [1,15].forEach((v,i)=>map.append(svg('rect',{x:x(v)-8,y:z(5)-8,width:16,height:16,fill:colors[i],stroke:'#fff'})));
             if(q.id===40)map.append(svg('text',{x:x(7),y:z(5)+21,'text-anchor':'middle'},'잔해'));
-            const table=el('table'), head=table.createTHead().insertRow();
+            const table=el('table');table.className='table table-sm';const head=table.createTHead().insertRow();
             ['번호','카드','마나','(x, z)','소환'].forEach(v=>head.append(el('th',v)));
             const tbody=table.createTBody();
             q.teams.forEach((units,i)=>{
@@ -62,7 +66,7 @@
             if(!q)return;
             const h=el('h2',q.title), p=el('p',q.why), panels=el('div');panels.className='boards';
             group.forEach(s=>panels.append(board(s)));
-            const more=el('details');more.append(el('summary','편성·배치 기록'),h,el('small','예상 우세 · '+q.expected),p,panels);root.append(more);
+            const more=el('details'), header=el('summary','편성·배치 기록'), body=el('div');more.className='card mb-2';header.className='card-header';body.className='card-body';h.className='h5';body.append(h,el('small','예상 우세 · '+q.expected),p,panels);more.append(header,body);root.append(more);
         }
         function filter(){
             const term=$('query').value.trim().toLowerCase(), group=$('group').value;

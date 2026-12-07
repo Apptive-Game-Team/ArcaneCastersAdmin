@@ -1,15 +1,70 @@
 <!DOCTYPE html>
 <html lang="ko" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" layout:decorate="~{layout}">
 <head th:replace="~{layout :: header('밸런스 시나리오')}"></head>
-<body><main layout:fragment="content" class="scenario-page" id="scenario-page" th:data-engine="@{/admin/balance-scenarios/engine}" th:data-worker="@{/js/balance-worker.js}" th:data-parameters="@{/admin/balance-scenarios/parameters}" th:data-url="@{/admin/balance-scenarios/catalog}">
-<link rel="stylesheet" th:href="@{/css/balance-scenarios.css}">
-<div class="lab-shell"><header class="lab-head"><span class="crest" aria-hidden="true"><b>✦</b></span><h1>전투 실험실</h1><small>ARCANE CASTERS</small></header><div class="lab-controls"><label>시나리오 분류<select id="group"><option>폭풍기수 비교</option><option selected>기존 대진</option><option>추가 대진</option><option>전체</option></select></label>
-<label>번호·카드 검색<input id="query" type="search" placeholder="예: 39, 창병"></label><label>대진 선택<select id="match"></select></label></div>
-<p id="status" role="status">시나리오를 불러오는 중입니다.</p><section id="sim-panel" aria-label="밸런스 비교 실행" hidden>
-<div class="runbar"><h2 id="fight-title">전투 선택</h2><nav aria-label="전투 실행"><button id="sim-run" type="button" disabled>▶ 비교 실행</button><button id="sim-cancel" type="button" disabled>취소</button></nav></div>
-<div id="variants" class="variant-tabs"></div><div class="arena-grid"><article class="arena-card"><header class="arena-head"><strong>수정 전</strong><small id="tag-before"></small></header><div class="field" role="img" aria-label="수정 전 전장" id="field-before"></div><footer class="arena-foot"><b id="foot-before">시작 배치</b></footer></article><article class="arena-card"><header class="arena-head"><strong>수정 후</strong><small id="tag-after"></small></header><div class="field" role="img" aria-label="수정 후 전장" id="field-after"></div><footer class="arena-foot"><b id="foot-after">시작 배치</b></footer></article></div>
-<div class="replay-strip"><button type="button" id="replay-play" disabled>▶ 재생</button><input id="replay-range" aria-label="리플레이 시각" type="range" min="0" max="0" step="0.05" value="0" disabled><output id="replay-time">0초</output><select id="replay-speed" style="width:auto" aria-label="재생 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select></div><p id="sim-status" role="status"></p><details class="edit-panel"><summary>후보 수치 편집</summary>
-<label>시작할 수치 <select id="sim-preset" disabled><option value="proposal">밸런스 PR #155 제안</option><option value="base">기준과 동일</option></select></label>
-<div><label>파라미터 <input id="sim-key" list="sim-keys" placeholder="예: storm_rider.hp"></label><datalist id="sim-keys"></datalist><button id="sim-add" type="button" disabled>추가</button></div>
-<div class="table-responsive"><table class="table table-sm"><thead><tr><th>파라미터</th><th>수정 전</th><th>수정 후</th><th>편집</th></tr></thead><tbody id="sim-values"></tbody></table></div></details><details><summary>10판 상세 결과</summary><div id="sim-results"></div></details></section><div id="detail"></div></div><script defer th:src="@{/js/balance-run.js}"></script>
-<script defer th:src="@{/js/balance-scenarios.js}"></script></main></body></html>
+<body>
+<main layout:fragment="content" class="container py-4 scenario-page" id="scenario-page"
+      th:data-engine="@{/admin/balance-scenarios/engine}" th:data-worker="@{/js/balance-worker.js}"
+      th:data-parameters="@{/admin/balance-scenarios/parameters}" th:data-url="@{/admin/balance-scenarios/catalog}">
+    <link rel="stylesheet" th:href="@{/css/balance-scenarios.css}">
+    <h1 class="mb-3">밸런스 시나리오</h1>
+    <div class="card mb-3"><div class="card-body py-3">
+        <div class="row">
+            <label class="col-md-3 mb-2 mb-md-0">분류
+                <select class="form-control" id="group"><option>폭풍기수 비교</option><option selected>기존 대진</option><option>추가 대진</option><option>전체</option></select>
+            </label>
+            <label class="col-md-3 mb-2 mb-md-0">번호·카드 검색
+                <input class="form-control" id="query" type="search" placeholder="예: 39, 창병">
+            </label>
+            <label class="col-md-6 mb-0">대진
+                <select class="form-control" id="match"></select>
+            </label>
+        </div>
+    </div></div>
+    <p id="status" role="status" class="small text-muted">시나리오를 불러오는 중입니다.</p>
+    <section id="sim-panel" aria-label="밸런스 비교 실행" hidden>
+        <div class="d-flex align-items-center justify-content-between flex-wrap mb-2">
+            <h2 class="h5 mb-2" id="fight-title">전투 선택</h2>
+            <div class="mb-2">
+                <button class="btn btn-primary btn-sm" id="sim-run" type="button" disabled>비교 실행</button>
+                <button class="btn btn-outline-secondary btn-sm" id="sim-cancel" type="button" disabled>취소</button>
+            </div>
+        </div>
+        <div id="variants" class="mb-2"></div>
+        <div class="card mb-3"><div class="card-body py-2 d-flex align-items-center flex-wrap mana-summary" aria-label="양 진영 편성 마나">
+            <strong>편성 마나</strong><span>왼쪽 <b id="mana-left"></b></span><span>오른쪽 <b id="mana-right"></b></span><span class="badge badge-secondary" id="mana-gap"></span>
+        </div></div>
+        <div class="arena-grid">
+            <article class="card arena-card">
+                <header class="card-header d-flex justify-content-between align-items-center py-2"><strong>수정 전</strong><small class="text-muted" id="tag-before"></small></header>
+                <div class="field" role="img" aria-label="수정 전 전장" id="field-before"></div>
+                <footer class="card-footer py-2 small" id="foot-before">시작 배치</footer>
+            </article>
+            <article class="card arena-card">
+                <header class="card-header d-flex justify-content-between align-items-center py-2"><strong>수정 후</strong><small class="text-muted" id="tag-after"></small></header>
+                <div class="field" role="img" aria-label="수정 후 전장" id="field-after"></div>
+                <footer class="card-footer py-2 small" id="foot-after">시작 배치</footer>
+            </article>
+        </div>
+        <div class="card mt-3 mb-3"><div class="card-body py-2">
+            <div class="replay-strip">
+                <button class="btn btn-outline-secondary btn-sm" type="button" id="replay-play" disabled>▶ 재생</button>
+                <input class="custom-range" id="replay-range" aria-label="리플레이 시각" type="range" min="0" max="0" step="0.05" value="0" disabled>
+                <output id="replay-time" class="small">0초</output>
+                <select class="form-control form-control-sm w-auto" id="replay-speed" aria-label="재생 속도"><option value="1">1×</option><option value="2">2×</option><option value="4">4×</option></select>
+            </div>
+            <p id="sim-status" role="status" class="small text-muted mb-0"></p>
+        </div></div>
+        <details class="card mb-2 edit-panel"><summary class="card-header">후보 수치 편집</summary><div class="card-body">
+            <label>시작할 수치 <select class="form-control" id="sim-preset" disabled><option value="proposal">밸런스 PR #155 제안</option><option value="base">기준과 동일</option></select></label>
+            <div class="mb-2"><label>파라미터 <input class="form-control" id="sim-key" list="sim-keys" placeholder="예: storm_rider.hp"></label>
+                <datalist id="sim-keys"></datalist><button class="btn btn-outline-secondary btn-sm" id="sim-add" type="button" disabled>추가</button>
+            </div>
+            <div class="table-responsive"><table class="table table-sm"><thead><tr><th>파라미터</th><th>수정 전</th><th>수정 후</th><th>편집</th></tr></thead><tbody id="sim-values"></tbody></table></div>
+        </div></details>
+        <details class="card mb-2"><summary class="card-header">10판 상세 결과</summary><div class="card-body" id="sim-results"></div></details>
+    </section>
+    <div id="detail"></div>
+    <script defer th:src="@{/js/balance-run.js}"></script>
+    <script defer th:src="@{/js/balance-scenarios.js}"></script>
+</main>
+</body></html>

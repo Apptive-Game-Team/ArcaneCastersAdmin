@@ -28,3 +28,17 @@ test('같은 조건을 전후로 다시 실행하고 역할별 피해를 기록�
     const same=await scope.compare({scenarios:[rows[0]],before:baseline,after:baseline,engineUrl:'fixture'},()=>{});
     same.forEach(r=>assert.deepEqual(r.before,r.after));
 });
+
+test('양쪽 편성 마나와 증원·추가 구매 비용을 원본 진영 기준으로 계산한다',()=>{
+    const {scenarioMana}=require('../../main/resources/static/js/balance-run.js');
+    const enrich=id=>{
+        const q=catalog.scenarios.find(s=>s.id===id);
+        return {...q,mana:q.teams.map(t=>t.map(u=>catalog.cards[u.card].mana)),purchaseCost:catalog.cards.arcane_infantry.mana};
+    };
+    assert.deepEqual(scenarioMana(enrich(9)),[40,45]);
+    const delayed=enrich(170);
+    assert.deepEqual(scenarioMana(delayed),[70,70]);
+    assert.deepEqual(scenarioMana(delayed,{seconds:4,purchases:[0,0]}),[35,70]);
+    assert.deepEqual(scenarioMana(delayed,{seconds:4.05,purchases:[0,0]}),[70,70]);
+    assert.deepEqual(scenarioMana(enrich(80),{seconds:25,purchases:[2,1]}),[140,105]);
+});
