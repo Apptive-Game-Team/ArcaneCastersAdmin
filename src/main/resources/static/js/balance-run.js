@@ -3,7 +3,15 @@ function scenarioMana(q,run){
     return q.teams.map((team,side)=>team.reduce((n,u,slot)=>n+(!run||u.at<run.seconds?q.mana[side][slot]:0),0)
         +(run?run.purchases[side]*q.purchaseCost:0));
 }
-if(typeof module !== "undefined" && module.exports) module.exports={scenarioMana};
+const goalChoices=new Set(['left','right','draw','undecided']);
+function outcomeSummary(q, override, runs){
+    const target=goalChoices.has(override)?override:({'왼쪽':'left','오른쪽':'right'}[q.expected]??'undecided');
+    if(target==='undecided')return '승패 채점 제외';
+    if(!runs.length)return '실행 후 일치 횟수 표시';
+    const score=v=>runs.filter(r=>r[v].winner===target).length+'/'+runs.length;
+    return '목표 일치　수정 전 '+score('before')+' · 수정 후 '+score('after');
+}
+if(typeof module !== "undefined" && module.exports) module.exports={scenarioMana,outcomeSummary};
 function replayView() {
     let items=[],index=0,batches=[],t=0,duration=0,playing=false,raf=0,last=0;
     const $=id=>document.getElementById(id);
@@ -12,6 +20,25 @@ function replayView() {
     const labels={left:'왼쪽 승',right:'오른쪽 승',timeout:'시간 초과',draw:'무승부'};
     function pause(){playing=false;cancelAnimationFrame(raf);$('replay-play').textContent='▶ 재생';}
     function trials(){return batches.filter(r=>r.id===items[index]?.id);}
+    const goals=new Map(), goalSelect=$('outcome-goal');
+    const goalKey=id=>'arcane.balance-scenarios.goal.v1.'+id;
+    function refreshGoal(){
+        const q=items[index];if(!q)return;
+        if(!goals.has(q.id)){
+            let stored;try{stored=localStorage.getItem(goalKey(q.id));}catch{}
+            goals.set(q.id,goalChoices.has(stored)?stored:'');
+        }
+        goalSelect.value=goals.get(q.id);
+        $('outcome-source').textContent='기본 예측 · '+q.expected+'　|　이 브라우저에 저장';
+        $('outcome-score').textContent=outcomeSummary(q,goalSelect.value,trials());
+    }
+    goalSelect.onchange=()=>{
+        const q=items[index];if(!q)return;
+        const value=goalSelect.value;
+        goals.set(q.id,value);refreshGoal();
+        try{if(value)localStorage.setItem(goalKey(q.id),value);else localStorage.removeItem(goalKey(q.id));}
+        catch{$('outcome-source').textContent='기본 예측 · '+q.expected+'　|　현재 탭에만 적용';}
+    };
     function draw(){
         const q=items[index];if(!q)return;
         const results=trials(),sample=results.find(r=>r.seed===1&&!r.mirror);
@@ -60,7 +87,7 @@ function replayView() {
         if(q){const [l,r]=scenarioMana(q);$('mana-left').textContent=l;$('mana-right').textContent=r;
             $('mana-gap').textContent=l===r?'동일':(l>r?'왼쪽':'오른쪽')+' +'+Math.abs(l-r);}
         const tabs=$('variants');tabs.replaceChildren();if(items.length>1)items.forEach((s,k)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-sm mr-1 '+(j===k?'btn-primary':'btn-outline-secondary');b.textContent=s.variant;b.setAttribute('aria-pressed',String(j===k));b.onclick=()=>choose(k,false);tabs.append(b);});
-        draw();if(auto&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
+        refreshGoal();draw();if(auto&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
     }
     $('replay-play').onclick=()=>playing?pause():start();
     $('replay-range').oninput=e=>{pause();t=Number(e.target.value);draw();};

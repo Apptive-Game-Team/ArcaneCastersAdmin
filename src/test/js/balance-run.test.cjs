@@ -42,3 +42,13 @@ test('양쪽 편성 마나와 증원·추가 구매 비용을 원본 진영 기�
     assert.deepEqual(scenarioMana(delayed,{seconds:4.05,purchases:[0,0]}),[70,70]);
     assert.deepEqual(scenarioMana(enrich(80),{seconds:25,purchases:[2,1]}),[140,105]);
 });
+
+test('사람이 지정한 목표가 기본 예측보다 우선하며 시간 초과는 무승부에 포함하지 않는다',()=>{
+    const {outcomeSummary}=require('../../main/resources/static/js/balance-run.js');
+    const q={expected:'왼쪽'}, runs=[{before:{winner:'draw'},after:{winner:'left'}},{before:{winner:'timeout'},after:{winner:'right'}}];
+    assert.match(outcomeSummary(q,'draw',runs),/1\/2 · 수정 후 0\/2/);
+    assert.match(outcomeSummary(q,'right',runs),/0\/2 · 수정 후 1\/2/);
+    assert.match(outcomeSummary(q,'',runs),/0\/2 · 수정 후 1\/2/);
+    assert.equal(outcomeSummary(q,'undecided',runs),'승패 채점 제외');
+    assert.equal(outcomeSummary(q,'left',[]),'실행 후 일치 횟수 표시');
+});
