@@ -30,6 +30,18 @@ public class BalanceLabService {
                 q.put("goal",rs.getString(2));q.put("revision",rs.getLong(3));return q;});
         return Map.of("cards",cards,"scenarios",rows);
     }
+    public Map<String,Object> register(JsonNode input, boolean check) {
+        var cards = Set.copyOf(db.queryForList("SELECT name FROM balance_lab_cards", String.class));
+        var doc = BalanceScenarioDefinition.validate(input, cards);
+        int id = doc.get("id").intValue();
+        if (!check && db.update("INSERT INTO balance_lab_scenarios(id,definition) VALUES (?,?::jsonb) ON CONFLICT (id) DO NOTHING",
+                id, doc.toString()) == 1) return Map.of("id",id,"status","created");
+        var matches = db.queryForList("SELECT definition=?::jsonb FROM balance_lab_scenarios WHERE id=?",
+                Boolean.class,doc.toString(),id);
+        if (!matches.isEmpty() && !matches.getFirst())
+            throw new ResponseStatusException(HttpStatus.CONFLICT,"같은 ID에 다른 대진이 있습니다. 새 ID를 사용하세요.");
+        return Map.of("id",id,"status",matches.isEmpty()?"available":"existing");
+    }
     public record Label(String goal,Long revision){}
     public Map<String,Object> label(int id,Label input,String user){
         if(input==null||input.revision()==null||input.revision()<0||
@@ -48,13 +60,15 @@ public class BalanceLabService {
         if(values.isEmpty())throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         return values.get(0);
     }
-    public List<Map<String,Object>> history(int id){
+    public List<Map<String,Object>> history(int id,String through){
         return db.queryForList("""
             SELECT v.version, r.result->>'winner' winner, count(r.seed) games
-            FROM balance_lab_versions v LEFT JOIN balance_lab_results r
+            FROM (SELECT version,ordinal FROM balance_lab_versions
+                  WHERE CAST(? AS text) IS NULL OR ordinal <= (SELECT ordinal FROM balance_lab_versions WHERE version=?)
+                  ORDER BY ordinal DESC LIMIT 5) v LEFT JOIN balance_lab_results r
               ON r.version=v.version AND r.scenario_id=? AND r.engine=?
             GROUP BY v.ordinal,v.version,r.result->>'winner' ORDER BY v.ordinal
-            """, id,ENGINE);
+            """, through,through,id,ENGINE);
     }
     public List<JsonNode> fights(int id,String version){
         return db.query("SELECT jsonb_build_object('seed',seed,'mirror',mirrored,'result',result)::text FROM balance_lab_results WHERE scenario_id=? AND version=? AND engine=? ORDER BY seed,mirrored",

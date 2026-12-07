@@ -2,7 +2,7 @@ const BalanceHistory = (() => {
     const root=document.getElementById('scenario-page'), base=root.dataset.catalog || root.dataset.url.replace(/\/catalog$/,'');
     const a=document.getElementById('version-a'), b=document.getElementById('version-b');
     const cache=new Map(), pending=new Map();
-    let epoch=0, active=null;
+    let epoch=0, active=null, versions=[];
     async function api(path,options) {
         const r=await fetch(base+'/'+path,options);
         if(!r.ok)throw Object.assign(new Error('HTTP '+r.status),{status:r.status});
@@ -22,10 +22,33 @@ const BalanceHistory = (() => {
     }
     const ready=api('versions').then(async list=>{
         if(!list.length)throw Error('버전 없음');
-        list.forEach(v=>{const origin=v.source.startsWith('observed')?' · 개발 DB 실측':v.source==='migration-replay'?' · SQL 재구성':'';
-            for(const select of [a,b])select.add(new Option('V'+v.version+origin,v.version));});
-        a.selectedIndex=Math.max(0,list.length-2);b.selectedIndex=list.length-1;
-        a.onchange=b.onchange=()=>{document.getElementById('version-error').textContent='';select().catch(()=>{});};
+        versions=list;
+        const size=list.length;
+        function picker(el,index){
+            let chosen=index,offset=0;
+            function fill(){
+                el.replaceChildren();
+                const end=size-offset,start=Math.max(0,end-5);
+                function add(i){
+                    const v=list[i],origin=v.source.startsWith('observed')?' · 개발 DB 실측':v.source==='migration-replay'?' · SQL 재구성':'';
+                    el.add(new Option('V'+v.version+origin,v.version));
+                }
+                if(chosen<start||chosen>=end)add(chosen);
+                for(let i=start;i<end;i++)add(i);
+                if(start>0)el.add(new Option('이전 버전 5개 보기','older'));
+                if(offset>0)el.add(new Option('다음 버전 5개 보기','newer'));
+                el.value=list[chosen].version;
+            }
+            fill();
+            el.onchange=()=>{
+                if(el.value==='older'||el.value==='newer'){
+                    offset+=el.value==='older'?5:-5;fill();return;
+                }
+                chosen=list.findIndex(v=>v.version===el.value);
+                document.getElementById('version-error').textContent='';select().catch(()=>{});
+            };
+        }
+        picker(a,Math.max(0,size-2));picker(b,size-1);
         await select();
     });
     async function ensureRecord(id,v){
@@ -34,9 +57,15 @@ const BalanceHistory = (() => {
         return pending.get(key);
     }
     let ticket=0;
-    async function chart(q){
+    let currentId=null,offset=0;
+    async function chart(q, requestedOffset){
+        if(currentId!==q?.id){currentId=q?.id;offset=0;}
+        if(requestedOffset!==undefined)offset=requestedOffset;
         const seq=++ticket,host=document.getElementById('version-chart');
         if(!q){host.replaceChildren();return;}
+        if(!versions.length)return;
+        const end=versions.length-offset,start=Math.max(0,end-5);
+        const path=q.id+"/history?through="+encodeURIComponent(versions[end-1].version);
         function paint(rows){
             const by=new Map();for(const row of rows){if(!by.has(row.version))by.set(row.version,{});if(row.winner)by.get(row.version)[row.winner]=row.games;}
             host.replaceChildren();
@@ -49,11 +78,17 @@ const BalanceHistory = (() => {
                 const text=document.createElement('small');text.textContent=total?kinds.filter(([k])=>counts[k]).map(([k,l])=>l+' '+counts[k]).join(' · '):'미기록';
                 line.append(bar,text);host.append(line);
             }
+            if(versions.length>5){
+                const nav=document.createElement("nav");nav.className="d-flex align-items-center mt-2";nav.setAttribute("aria-label","그래프 버전 이동");
+                function button(label,next,disabled){const btn=document.createElement("button");btn.type="button";btn.className="btn btn-outline-secondary btn-sm";btn.textContent=label;btn.disabled=disabled;btn.onclick=()=>chart(q,next);return btn;}
+                const range=document.createElement("small");range.className="mx-2";range.textContent=(start+1)+"–"+end+" / "+versions.length;
+                nav.append(button("이전 5개",offset+5,start===0),range,button("다음 5개",offset-5,offset===0));host.append(nav);
+            }
             return [...by].filter(([,counts])=>Object.values(counts).reduce((n,x)=>n+x,0)<10).map(([v])=>v);
         }
         try{
-            let rows=await api(q.id+'/history');if(seq!==ticket)return;
-            for(const version of paint(rows)){await ensureRecord(q.id,version);if(seq!==ticket)return;rows=await api(q.id+'/history');if(seq!==ticket)return;paint(rows);}
+            let rows=await api(path);if(seq!==ticket)return;
+            for(const version of paint(rows)){await ensureRecord(q.id,version);if(seq!==ticket)return;rows=await api(path);if(seq!==ticket)return;paint(rows);}
         }catch{if(seq===ticket){const msg=document.createElement('small');msg.textContent='기록을 불러오지 못했습니다. ';const retry=document.createElement('button');retry.type='button';retry.className='btn btn-sm btn-outline-secondary';retry.textContent='다시 시도';retry.onclick=()=>chart(q);host.append(msg,retry);}}
     }
     return {api,ready,chart,get current(){return active;},get labels(){return active?.ids.map(v=>'V'+v)??['버전 A','버전 B'];}};
