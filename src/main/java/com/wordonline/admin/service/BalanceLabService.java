@@ -27,6 +27,7 @@ public class BalanceLabService {
         db.query("SELECT name,display_name FROM balance_lab_cards", rs->{cards.put(rs.getString(1),Map.of("name",rs.getString(2)));});
         var rows=db.query("SELECT definition::text,goal,revision FROM balance_lab_scenarios ORDER BY id",
             (rs,i)->{var q=(com.fasterxml.jackson.databind.node.ObjectNode)json(rs.getString(1));
+                q.put("category", BalanceScenarioCategory.forScenario(q));
                 q.put("goal",rs.getString(2));q.put("revision",rs.getLong(3));return q;});
         return Map.of("cards",cards,"scenarios",rows);
     }

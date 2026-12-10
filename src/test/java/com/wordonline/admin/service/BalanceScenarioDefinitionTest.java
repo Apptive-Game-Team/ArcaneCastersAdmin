@@ -21,6 +21,27 @@ class BalanceScenarioDefinitionTest {
         assertTrue(result.at("/teams/0/0/at").isInt());
         assertFalse(result.has("goal"));
     }
+    @Test void classifiesEverySeedByTopicRegardlessOfRegistrationGroup() throws Exception {
+        var doc = definition().put("mode", "fallback");
+        for (int id = 1; id <= 187; id++) {
+            doc.put("id", id);
+            assertNotEquals("fallback", BalanceScenarioCategory.forScenario(doc), "scenario " + id);
+        }
+        for (int id : new int[]{9, 110, 169}) {
+            assertEquals("군집·범위 공격", BalanceScenarioCategory.forScenario(doc.put("id", id)));
+        }
+        assertEquals("폭풍기수 비교", BalanceScenarioCategory.forScenario(doc.put("id", 187)));
+    }
+
+    @Test void usesTheChosenTopicOrTheCombatModeForCustomMatchups() throws Exception {
+        var doc = definition().put("mode", "본체 돌파");
+        assertEquals("본체 돌파", BalanceScenarioCategory.forScenario(BalanceScenarioDefinition.validate(doc, cards)));
+        doc.put("category", "공중·대공");
+        assertEquals("공중·대공", BalanceScenarioCategory.forScenario(BalanceScenarioDefinition.validate(doc, cards)));
+        doc.put("category", "추가 대진");
+        assertThrows(ResponseStatusException.class, () -> BalanceScenarioDefinition.validate(doc, cards));
+    }
+
     @Test void rejectsInvalidPlacementUnknownCardsAndReservedIds() throws Exception {
         var doc=definition();
         ((ObjectNode)doc.at("/teams/0/0")).put("at",120);
