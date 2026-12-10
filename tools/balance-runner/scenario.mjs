@@ -36,7 +36,7 @@ async function main(){
     if(cmd==='init' && args.length>=1 && args.length<=2){
         const id=args[1]===undefined?Math.max(187,...(await api('catalog')).scenarios.map(q=>q.id))+1:idOf(args[1]);
         if(id<188)throw Error('새 대진은 188 이상의 ID를 사용하세요.');
-        const doc={id,title:'폭풍기수 본체 돌파',mode:'본체 돌파',expected:'우열 미정',
+        const doc={id,title:'폭풍기수 본체 돌파',mode:'본체 돌파',category:'본체 돌파',expected:'우열 미정',
             why:'본체를 노리는 폭풍기수가 수비를 통과하는지 확인한다.',
             teams:[[{card:'storm_rider',x:5,z:5,at:0}],[{card:'arcane_infantry',x:10,z:5,at:0}]]};
         await writeFile(args[0],JSON.stringify(doc,null,2)+'\n',{flag:'wx'});return {file:args[0],id};

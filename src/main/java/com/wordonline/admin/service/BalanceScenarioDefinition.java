@@ -15,7 +15,7 @@ final class BalanceScenarioDefinition {
     static ObjectNode validate(JsonNode input, Set<String> cards) {
         require(input instanceof ObjectNode, "시나리오 JSON 객체가 필요합니다.");
         var doc = ((ObjectNode) input).deepCopy();
-        doc.fieldNames().forEachRemaining(k -> require(Set.of("id","title","why","mode","group","expected","note","teams").contains(k), "지원하지 않는 필드: " + k));
+        doc.fieldNames().forEachRemaining(k -> require(Set.of("id","title","why","mode","group","category","expected","note","teams").contains(k), "지원하지 않는 필드: " + k));
         require(doc.path("id").isIntegralNumber() && doc.get("id").canConvertToInt() && doc.get("id").asInt() > 187,
                 "새 대진 ID는 188 이상의 정수여야 합니다.");
         text(doc,"title",120);
@@ -25,6 +25,10 @@ final class BalanceScenarioDefinition {
         defaults(doc,"expected","우열 미정",Set.of("왼쪽","오른쪽","우열 미정"));
         defaults(doc,"mode","전멸전",Set.of("전멸전","본체 돌파"));
         defaults(doc,"group","추가 대진",Set.of("추가 대진","기존 대진"));
+        if (doc.has("category")) {
+            require(java.util.Arrays.stream(BalanceScenarioCategory.values())
+                    .anyMatch(c -> c.label.equals(doc.path("category").asText())), "지원하지 않는 대진 분류입니다.");
+        }
         var teams=doc.path("teams");
         require(teams.isArray() && teams.size()==2,"teams에 왼쪽·오른쪽 편성을 차례로 넣으세요.");
         int count=0;

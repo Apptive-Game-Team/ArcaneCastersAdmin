@@ -17,6 +17,9 @@
         const res=await fetch($('scenario-page').dataset.url);
         if (!res.ok) throw Error(res.status);
         const {cards,scenarios}=await res.json();
+        for (const category of new Set(scenarios.map(s => s.category))) {
+            $('group').add(new Option(category, category));
+        }
         await BalanceHistory.ready;
         function budgets(){
             const [a,b]=BalanceHistory.current.params;
@@ -70,13 +73,13 @@
             const term=$('query').value.trim().toLowerCase(), group=$('group').value;
             const seen=new Set(),select=$('match'),old=select.value;select.replaceChildren();
             for(const q of scenarios){
-                if(group!=='전체'&&q.group!==group)continue;
+                if(group!=='전체'&&q.category!==group)continue;
                 if(![q.id,q.title,q.variant||'',...q.teams.flat().flatMap(u=>[u.card,cards[u.card].name])].join(' ').toLowerCase().includes(term))continue;
                 if(q.pair&&seen.has(q.pair))continue;
                 if(q.pair)seen.add(q.pair);
                 select.add(new Option(q.pair?'#'+(176+2*(q.pair-1))+'–'+(177+2*(q.pair-1))+' '+q.title:'#'+q.id+' '+q.title,q.id));
             }
-            if([...select.options].some(o=>o.value===old))select.value=old;else if(!old && group==='기존 대진'&&!term)select.value='9';
+            if([...select.options].some(o=>o.value===old))select.value=old;else if(!old && group==='전체'&&!term && scenarios.some(s => s.id === 9))select.value='9';
             $('status').textContent=select.length?'':'해당하는 시나리오가 없습니다.';
             show();
         }

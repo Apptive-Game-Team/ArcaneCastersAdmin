@@ -23,5 +23,5 @@ node tools/balance-runner/scenario.mjs check rider.json
 node tools/balance-runner/scenario.mjs register rider.json
 ```
 
-등록 직후 관리자 화면의 ‘추가 대진’에서 ID를 검색한다. 같은 ID와 편성을 다시 등록해도 목표와 기록은 유지된다. 편성을 바꿨다면 새 ID로 등록한다. 목표는 기본으로 미지정이다. 개발자가 목표를 정한 뒤에만 `node tools/balance-runner/scenario.mjs goal <ID> left`처럼 저장한다. 화면에서 지정해도 같다.
+새 대진은 JSON의 `category`에 화면에 표시되는 전투 주제(예: `공중·대공`, `군집·범위 공격`)를 지정할 수 있다. 생략하면 전투 방식인 전멸전 또는 본체 돌파로 분류한다. 등록 후 ‘전체’ 또는 해당 분류에서 ID를 검색한다. 같은 ID와 편성을 다시 등록해도 목표와 기록은 유지된다. 편성을 바꿨다면 새 ID로 등록한다. 목표는 기본으로 미지정이다. 개발자가 목표를 정한 뒤에만 `node tools/balance-runner/scenario.mjs goal <ID> left`처럼 저장한다. 화면에서 지정해도 같다.
 처음 열면 A는 직전 DB 버전, B는 최신 DB 버전이다. 버전이 하나면 양쪽에 같은 버전을 표시한다. 그래프는 최근 5개 버전의 결과를 조회한다. 이전·다음 버튼으로 다섯 개씩 넘겨도 비교 버전은 유지된다. 버전 선택 목록에서도 과거 목록을 열 수 있다.
