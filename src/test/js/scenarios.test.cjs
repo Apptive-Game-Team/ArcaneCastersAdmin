@@ -1,6 +1,6 @@
 const {test}=require('node:test');
 const assert=require('node:assert/strict');
-const {cards,scenarios}=require('../../main/resources/balance/scenarios.json');
+const {cards,scenarios}=require('../fixtures/balance/scenarios.json');
 test('187개 시나리오의 편성, 좌표, 마나와 10판 결과가 유효하다',()=>{
     assert.deepEqual(scenarios.map(s=>s.id),Array.from({length:187},(_,i)=>i+1));
     for(const s of scenarios){

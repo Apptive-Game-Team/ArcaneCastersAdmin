@@ -4,6 +4,9 @@ async function compare({scenarios, before, after, engineUrl}, publish) {
     if (!response.ok) throw Error('전투 엔진을 불러오지 못했습니다.');
     const module = await WebAssembly.compile(await response.arrayBuffer());
     const enc = new TextEncoder(), dec = new TextDecoder();
+    // A NULL in parameter_values means the engine should use its default.
+    const numeric = values => Object.fromEntries(Object.entries(values).filter(([,value])=>Number.isFinite(value)));
+    const snapshots = new Map([...new Set([before,after])].map(values=>[values,numeric(values)]));
     const results = [];
     for (const q of scenarios) {
         const row = {id:q.id, base:q.mode === '본체 돌파',
@@ -11,6 +14,7 @@ async function compare({scenarios, before, after, engineUrl}, publish) {
         for (const seed of [1,2,3,7,11]) for (const mirror of [false,true]) {
             const pair = {id:q.id,seed,mirror};
             for (const [version,values] of [['before',before],['after',after]]) {
+                if(version==="after" && before===after){pair.after=pair.before;continue;}
                 const riders = new Map();
                 const env = {
                     rider_spawn(id,side,slot) { riders.set(id,{side,slot,hits:0,damage:0,first:null}); },
@@ -20,7 +24,7 @@ async function compare({scenarios, before, after, engineUrl}, publish) {
                     }
                 };
                 const {exports:e} = await WebAssembly.instantiate(module,{env});
-                const data=enc.encode(JSON.stringify({row,values,seed,mirror}));
+                const data=enc.encode(JSON.stringify({row,values:snapshots.get(values),seed,mirror}));
                 const ptr=e.input_ptr(data.length);
                 new Uint8Array(e.memory.buffer,ptr,data.length).set(data);
                 const addr=e.simulate();

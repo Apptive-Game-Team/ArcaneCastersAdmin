@@ -1,15 +1,16 @@
 // Scheduled cards count when their spawn tick ran. Economy purchases include reserved reinforcements.
-function scenarioMana(q,run){
-    return q.teams.map((team,side)=>team.reduce((n,u,slot)=>n+(!run||u.at<run.seconds?q.mana[side][slot]:0),0)
-        +(run?run.purchases[side]*q.purchaseCost:0));
+function scenarioMana(q,run,index=1){
+    return q.teams.map((team,side)=>team.reduce((n,u,slot)=>n+(!run||u.at<run.seconds?(q.budgets?.[index]??q.mana)[side][slot]:0),0)
+        +(run?run.purchases[side]*(q.costs?.[index]??q.purchaseCost):0));
 }
 const goalChoices=new Set(['left','right','draw','undecided']);
-function outcomeSummary(q, override, runs){
+function outcomeSummary(q, override, runs, labels=["버전 A","버전 B"]){
+    if(!override)return "목표 미지정";
     const target=goalChoices.has(override)?override:({'왼쪽':'left','오른쪽':'right'}[q.expected]??'undecided');
     if(target==='undecided')return '승패 채점 제외';
     if(!runs.length)return '실행 후 일치 횟수 표시';
     const score=v=>runs.filter(r=>r[v].winner===target).length+'/'+runs.length;
-    return '목표 일치　수정 전 '+score('before')+' · 수정 후 '+score('after');
+    return '목표 일치　'+labels[0]+' '+score('before')+' · '+labels[1]+' '+score('after');
 }
 if(typeof module !== "undefined" && module.exports) module.exports={scenarioMana,outcomeSummary};
 function replayView() {
@@ -20,24 +21,22 @@ function replayView() {
     const labels={left:'왼쪽 승',right:'오른쪽 승',timeout:'시간 초과',draw:'무승부'};
     function pause(){playing=false;cancelAnimationFrame(raf);$('replay-play').textContent='▶ 재생';}
     function trials(){return batches.filter(r=>r.id===items[index]?.id);}
-    const goals=new Map(), goalSelect=$('outcome-goal');
-    const goalKey=id=>'arcane.balance-scenarios.goal.v1.'+id;
+    const goalSelect=$('outcome-goal');
     function refreshGoal(){
         const q=items[index];if(!q)return;
-        if(!goals.has(q.id)){
-            let stored;try{stored=localStorage.getItem(goalKey(q.id));}catch{}
-            goals.set(q.id,goalChoices.has(stored)?stored:'');
-        }
-        goalSelect.value=goals.get(q.id);
-        $('outcome-source').textContent='기본 예측 · '+q.expected+'　|　이 브라우저에 저장';
-        $('outcome-score').textContent=outcomeSummary(q,goalSelect.value,trials());
+        goalSelect.value=q.goal||'';goalSelect.disabled=!!q.saving;
+        $('outcome-source').textContent=q.saveError||('직군·마나 예측 · '+q.expected);
+        $('outcome-score').textContent=outcomeSummary(q,q.goal,trials(),BalanceHistory.labels);
     }
-    goalSelect.onchange=()=>{
-        const q=items[index];if(!q)return;
-        const value=goalSelect.value;
-        goals.set(q.id,value);refreshGoal();
-        try{if(value)localStorage.setItem(goalKey(q.id),value);else localStorage.removeItem(goalKey(q.id));}
-        catch{$('outcome-source').textContent='기본 예측 · '+q.expected+'　|　현재 탭에만 적용';}
+    goalSelect.onchange=async()=>{
+        const q=items[index],value=goalSelect.value||null;
+        if(!q||q.saving)return;
+        q.saving=true;q.saveError='';refreshGoal();
+        try{const result=await BalanceHistory.api(q.id+'/goal',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({goal:value,revision:q.revision})});
+            q.goal=value;q.revision=result.revision;
+        }catch(e){q.saveError='저장하지 못했습니다.';
+            if(e.status===409){try{const catalog=await BalanceHistory.api('catalog'),actual=catalog.scenarios.find(s=>s.id===q.id);q.goal=actual.goal;q.revision=actual.revision;q.saveError='다른 관리자가 변경했습니다. 목표를 다시 확인하세요.';}catch{}}
+        }finally{q.saving=false;if(items[index]===q)refreshGoal();}
     };
     function draw(){
         const q=items[index];if(!q)return;
@@ -70,8 +69,8 @@ function replayView() {
                 const wins=results.filter(r=>r[version].winner==='left').length;
                 const rider=results.flatMap(r=>r[version].riders.filter(a=>a.side===0));
                 foot.textContent='왼쪽 '+wins+'승 / 10판'+(rider.length?'　·　기수 본체 피해 '+(rider.reduce((n,a)=>n+a.damage,0)/results.length).toFixed(0):'');
-                if(q.teams.flat().some(u=>u.at>0)||run.purchases.some(Boolean)){
-                    const [l,r]=scenarioMana(q,run);foot.textContent+='　·　종료 시 투입 마나 '+l+' : '+r;}
+                {
+                    const [l,r]=scenarioMana(q,run,i);foot.textContent+='　·　종료 시 투입 마나 '+l+' : '+r;}
                 $(i?'tag-after':'tag-before').textContent=t>=run.seconds?labels[run.winner]:'시드 1 · 원본';
             }else{foot.textContent='시작 배치';$(i?'tag-after':'tag-before').textContent='';}
         });
@@ -87,7 +86,7 @@ function replayView() {
         if(q){const [l,r]=scenarioMana(q);$('mana-left').textContent=l;$('mana-right').textContent=r;
             $('mana-gap').textContent=l===r?'동일':(l>r?'왼쪽':'오른쪽')+' +'+Math.abs(l-r);}
         const tabs=$('variants');tabs.replaceChildren();if(items.length>1)items.forEach((s,k)=>{const b=document.createElement('button');b.type='button';b.className='btn btn-sm mr-1 '+(j===k?'btn-primary':'btn-outline-secondary');b.textContent=s.variant;b.setAttribute('aria-pressed',String(j===k));b.onclick=()=>choose(k,false);tabs.append(b);});
-        refreshGoal();draw();if(auto&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
+        BalanceHistory.chart(q);refreshGoal();draw();if(auto&&!matchMedia('(prefers-reduced-motion: reduce)').matches)start();
     }
     $('replay-play').onclick=()=>playing?pause():start();
     $('replay-range').oninput=e=>{pause();t=Number(e.target.value);draw();};
@@ -103,31 +102,20 @@ if(typeof document !== "undefined") (() => {
     let selected=[], data, changes={}, worker, timer;
     function stop(){worker?.terminate();worker=null;clearTimeout(timer);$('sim-cancel').disabled=true;$('sim-run').disabled=!data||!selected.length;}
     function clear(){stop();replay.reset(selected);output.replaceChildren();status.textContent='';}
-    function edits(){
-        const body=$('sim-values');body.replaceChildren();
-        Object.entries(changes).sort().forEach(([k,v])=>{
-            const tr=body.insertRow();tr.insertCell().textContent=k;tr.insertCell().textContent=data.baseline[k];
-            const cell=tr.insertCell(),input=node('input');Object.assign(input,{className:'form-control form-control-sm',type:'number',step:'any',value:v});
-            input.setAttribute('aria-label',k+' 수정 후 값');input.oninput=()=>{changes[k]=input.value===''?NaN:Number(input.value);clear();};cell.append(input);
-            const btn=node('button','제외');btn.type='button';btn.className='btn btn-outline-secondary btn-sm';btn.onclick=()=>{delete changes[k];clear();edits();};tr.insertCell().append(btn);
-        });
-    }
-    const editable=k=>/\.(hp|damage|speed|radius|attack_range|push_range_z|attack_interval)$/.test(k)&&data.baseline[k]>0;
-    const valid=(k,v)=>editable(k)&&Number.isFinite(v)&&v>=0.01&&v<=Math.max(10,data.baseline[k]*20)&&(!/\.(hp|damage)$/.test(k)||Number.isInteger(v));
     function render(results){
         output.replaceChildren();
         selected.forEach(q=>{
             const batch=results.filter(r=>r.id===q.id);
             const title=node('h4','#'+q.id+' '+(q.variant||q.title)),table=node('table');table.className='table table-sm';
-            const head=table.createTHead().insertRow();['10판 결과','수정 전','수정 후','차이'].forEach(s=>head.append(node('th',s)));
+            const head=table.createTHead().insertRow();['10판 결과',...BalanceHistory.labels,'차이'].forEach(s=>head.append(node('th',s)));
             const body=table.createTBody();
             const metric=(label,f,unit='')=>{
-                const vals=['before','after'].map(v=>f(batch.map(r=>r[v]))),tr=body.insertRow();tr.append(node('th',label));
+                const vals=['before','after'].map(v=>f(batch.map(r=>r[v]),v)),tr=body.insertRow();tr.append(node('th',label));
                 vals.forEach(n=>tr.insertCell().textContent=n==null?'타격 없음':+n.toFixed(2)+unit);
                 const diff=vals.includes(null)?null:+(vals[1]-vals[0]).toFixed(2);tr.insertCell().textContent=diff==null?'—':(diff>0?'+':'')+diff+unit;
             };
             for(const [key,label] of Object.entries(winner))metric(label,rs=>rs.filter(r=>r.winner===key).length,'판');
-            for(const side of [0,1])metric((side?'오른쪽':'왼쪽')+' 평균 투입 마나',rs=>rs.reduce((n,r)=>n+scenarioMana(q,r)[side],0)/rs.length);
+            for(const side of [0,1])metric((side?'오른쪽':'왼쪽')+' 평균 투입 마나',(rs,v)=>rs.reduce((n,r)=>n+scenarioMana(q,r,v==='before'?0:1)[side],0)/rs.length);
             metric('평균 종료 시간',rs=>rs.reduce((n,r)=>n+r.seconds,0)/rs.length,'초');
             q.teams.forEach((team,side)=>team.forEach((u,slot)=>{
                 if(u.card!=='storm_rider'||q.mode!=='본체 돌파')return;
@@ -145,11 +133,8 @@ if(typeof document !== "undefined") (() => {
     }
     root.addEventListener('balance-selection',e=>{selected=e.detail;clear();section.hidden=!selected.length;maybeStart();});
     $('sim-cancel').onclick=()=>{clear();status.textContent='실행을 취소했습니다.';};
-    $('sim-preset').onchange=()=>{changes=$('sim-preset').value==='proposal'?{...data.proposal}:{};clear();edits();};
-    $('sim-add').onclick=()=>{const k=$('sim-key').value.trim();if(!Object.hasOwn(data.baseline,k)||!editable(k)){status.textContent='목록에 있는 전투 파라미터를 선택해 주세요.';return;}clear();changes[k]??=data.baseline[k];edits();};
     $('sim-run').onclick=()=>{
         clear();if(!selected.length||!data)return;
-        if(Object.entries(changes).some(([k,v])=>!valid(k,v))){status.textContent='후보 값을 확인해 주세요. 체력과 피해는 양의 정수이며 과도한 값은 실행할 수 없습니다.';return;}
         try {
             worker=new Worker(root.dataset.worker);$('sim-run').disabled=true;$('sim-cancel').disabled=false;
             status.textContent='전투 엔진을 준비하고 있습니다.';
@@ -157,12 +142,18 @@ if(typeof document !== "undefined") (() => {
             worker.onmessage=({data:m})=>{if(m.results){stop();replay.load(m.results);render(m.results);status.textContent='완료 · '+m.results.length*2+'판을 실행했습니다.';}
                 else if(m.error){stop();status.textContent=m.error;}else status.textContent=m.done+' / '+m.total+'개 조건 비교 완료';};
             worker.onerror=()=>{stop();status.textContent='전투 실행기를 시작하지 못했습니다.';};
-            worker.postMessage({scenarios:selected,before:data.baseline,after:{...data.baseline,...changes},engineUrl:new URL(root.dataset.engine,location.href).href});
+            worker.postMessage({scenarios:selected,before:data.baseline,after:data.latest,engineUrl:new URL(root.dataset.engine,location.href).href});
         }catch{stop();status.textContent='이 브라우저에서 전투 실행기를 시작하지 못했습니다.';}
     };
     function maybeStart(){if(initial && selected.length && data){initial=false; $('sim-run').click();}}
-    fetch(root.dataset.parameters).then(r=>{if(!r.ok)throw Error();return r.json();}).then(d=>{
-        data=d;changes={...d.proposal};Object.keys(d.baseline).filter(editable).sort().forEach(k=>$('sim-keys').append(new Option(k,k)));edits();$('sim-run').disabled=!selected.length;
-        $('sim-add').disabled=$('sim-preset').disabled=false;maybeStart();
-    }).catch(()=>{status.textContent='기준 수치를 불러오지 못했습니다. 로그인 후 새로고침해 주세요.';});
+    function setVersion(){
+        if(!BalanceHistory.current)return;
+        const [baseline,latest]=BalanceHistory.current.params;
+        data={baseline,latest};
+        [$('version-title-a').textContent,$('version-title-b').textContent]=BalanceHistory.labels;
+        initial=true;stop();
+    }
+    root.addEventListener('version-loading',()=>{data=null;clear();});
+    root.addEventListener('version-ready',setVersion);
+    if(BalanceHistory.current)setVersion();
 })();

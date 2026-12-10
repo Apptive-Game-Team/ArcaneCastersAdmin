@@ -17,10 +17,18 @@
         const res=await fetch($('scenario-page').dataset.url);
         if (!res.ok) throw Error(res.status);
         const {cards,scenarios}=await res.json();
-        for(const q of scenarios){
-            q.mana=q.teams.map(team=>team.map(u=>cards[u.card].mana));
-            q.purchaseCost=cards.arcane_infantry.mana;
+        await BalanceHistory.ready;
+        function budgets(){
+            const [a,b]=BalanceHistory.current.params;
+            for(const [key,c] of Object.entries(cards))c.mana=b[key+'.mana_cost'];
+            for(const q of scenarios){
+                q.budgets=[a,b].map(v=>q.teams.map(team=>team.map(u=>v[u.card+'.mana_cost'])));
+                q.costs=[a,b].map(v=>v['arcane_infantry.mana_cost']);
+                q.mana=q.budgets[1];q.purchaseCost=q.costs[1];
+            }
         }
+        budgets();
+        $('scenario-page').addEventListener('version-ready',()=>{budgets();show();});
         function board(q) {
             const b=el('article'); b.className='board';
             b.append(el('small','#'+q.id+' · '+q.mode),el('h3',q.variant||q.title));
@@ -46,16 +54,6 @@
             });
             b.append(map,el('small',q.mode==='본체 돌파'?'■ 본체　● 카드　점선은 지연 소환':'● 카드　점선은 지연 소환'),table);
             if(q.note)b.append(el('p',q.note));
-            b.append(el('h4','경기 결과 · 10판'),el('p',Object.entries(q.wins).map(([k,n])=>({left:'왼쪽 승',right:'오른쪽 승',draw:'무승부',timeout:'시간 초과'}[k]+' '+n)).join(' · ')));
-            if(q.runs) {
-                b.append(el('h4','기수별 본체 공격'));
-                for(const [i,units] of q.teams.entries())for(const [k,u] of units.entries()) {
-                    if(u.card!=='storm_rider')continue;
-                    const a=q.runs.map(r=>r.riders.find(v=>v.side===i&&v.slot===k));
-                    const hits=a.filter(v=>v?.hits);
-                    b.append(el('p',(i?'R':'L')+(k+1)+' · 타격 성공 '+hits.length+'/10판 · 첫 타격 '+(hits.length?range(hits.map(v=>v.first))+'초':'없음')+' · '+range(a.map(v=>v?.hits??0))+'회 · 피해 '+range(a.map(v=>v?.damage??0))));
-                }
-            }
             return b;
         }
         function show() {
