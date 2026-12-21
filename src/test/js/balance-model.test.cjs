@@ -1,6 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const M = require('../../main/resources/static/js/balance-model.js');
+test('rock blast owns damage while radius still follows the explosion', () => {
+    const s = {objects: {
+        rock_blast: {values: {damage: 151, medium_blast_damage: 351}},
+        rock_explode: {values: {damage: 150, medium_blast_damage: 350, radius: 2}}
+    }, magics: [{name: 'rock_blast', objectName: 'rock_explode', ownParameters: ['damage', 'medium_blast_damage']}]};
+    assert.equal(M.value(s, 'rock_blast', 'damage').value, 151);
+    assert.equal(M.value(s, 'rock_blast', 'medium_blast_damage').value, 351);
+    assert.equal(M.value(s, 'rock_blast', 'radius').value, 2);
+});
 function snapshot() {
     return {objects: {
         swarm: {values: {quantity: 3, mana_cost: 5}, tags: []},
