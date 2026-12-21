@@ -29,7 +29,7 @@
                 source = ref.objectName; parameter = ref.parameterName; continue;
             }
             const m = !raw && magic(snapshot, source);
-            if (m && m.objectName !== source && !['mana_cost', 'quantity', 'magic_id'].includes(parameter)) {
+            if (m && m.objectName !== source && !(m.ownParameters ?? ['mana_cost', 'quantity', 'magic_id']).includes(parameter)) {
                 source = m.objectName; continue;
             }
             break;
