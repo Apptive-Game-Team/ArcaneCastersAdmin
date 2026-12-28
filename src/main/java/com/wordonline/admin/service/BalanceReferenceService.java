@@ -109,7 +109,7 @@ public class BalanceReferenceService {
             Node current = node;
             var magic = snapshot.magics().stream().filter(m -> m.name().equals(current.objectName())).findFirst();
             if (magic.isPresent() && !magic.get().objectName().equals(node.objectName())
-                    && !Set.of("mana_cost", "quantity", "magic_id").contains(node.parameterName())) {
+                    && !magic.get().ownParameters().contains(node.parameterName())) {
                 node = new Node(magic.get().objectName(), node.parameterName());
                 continue;
             }

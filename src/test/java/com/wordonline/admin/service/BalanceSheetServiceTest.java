@@ -6,12 +6,25 @@ import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.jdbc.core.RowMapper;
 import java.sql.ResultSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 class BalanceSheetServiceTest {
+    @Test
+    void rockBlastKeepsExplosionRadiusWhenDamageMovesToTheSpell() {
+        var old = new BalanceSheetService.ObjectData(Map.of("damage", 150.0), List.of());
+        var migrated = new BalanceSheetService.ObjectData(Map.of("damage", 150.0, "medium_blast_damage", 350.0), List.of());
+        var before = BalanceSheetService.MagicData.from("rock_blast", "Effect", "rock_explode", old);
+        var after = BalanceSheetService.MagicData.from("rock_blast", "Effect", "rock_explode", migrated);
+        assertFalse(before.ownParameters().contains("damage"));
+        assertTrue(after.ownParameters().containsAll(List.of("damage", "medium_blast_damage")));
+        assertFalse(after.ownParameters().contains("radius"));
+        assertEquals("rock_explode", after.objectName());
+    }
+
     private JdbcTemplate database(String name, String tag, double quantity) throws Exception {
         JdbcTemplate jdbc = mock(JdbcTemplate.class);
         doAnswer(invocation -> {

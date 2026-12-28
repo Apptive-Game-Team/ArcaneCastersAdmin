@@ -18,7 +18,20 @@ public class BalanceSheetService {
     }
 
     public record ObjectData(Map<String, Double> values, List<String> tags) {}
-    public record MagicData(String name, String kind, String objectName) {}
+    public record MagicData(String name, String kind, String objectName, List<String> ownParameters) {
+        public MagicData(String name, String kind, String objectName) {
+            this(name, kind, objectName, List.of("mana_cost", "quantity", "magic_id"));
+        }
+
+        static MagicData from(String name, String kind, String alias, ObjectData object) {
+            // V142부터 두 피해량을 마법에 저장한다. 폭발 반경은 계속 별칭에서 읽는다.
+            if ("rock_blast".equals(name) && object != null && object.values().containsKey("medium_blast_damage")) {
+                return new MagicData(name, kind, alias,
+                        List.of("mana_cost", "quantity", "magic_id", "damage", "medium_blast_damage"));
+            }
+            return new MagicData(name, kind, alias);
+        }
+    }
     public record ReferenceTarget(String objectName, String parameterName, double multiplier) {}
     public record Snapshot(Map<String, ObjectData> objects, List<MagicData> magics,
                            Map<String, Map<String, ReferenceTarget>> references) {
@@ -56,8 +69,8 @@ public class BalanceSheetService {
                 select m.name, m.cast_kind, coalesce(a.game_object_name, m.name) as object_name
                 from magics m left join magic_game_object_aliases a on a.magic_name = m.name
                 order by m.name
-                """, (rs, index) -> new MagicData(rs.getString("name"), rs.getString("cast_kind"),
-                rs.getString("object_name")));
+                """, (rs, index) -> MagicData.from(rs.getString("name"), rs.getString("cast_kind"),
+                rs.getString("object_name"), objects.get(rs.getString("name"))));
         Map<String, Map<String, ReferenceTarget>> references = new TreeMap<>();
         jdbc.query("""
                 select g.name, r.parameter_name, t.name as target_name, r.target_parameter_name, r.multiplier
